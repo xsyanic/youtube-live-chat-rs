@@ -15,6 +15,7 @@ use tokio::task::JoinHandle;
 
 const MAX_MESSAGES: usize = 250;
 const MAX_CACHED_AVATARS: usize = 250;
+const SCROLL_BOTTOM_THRESHOLD: f32 = 24.0;
 
 const AUTHOR_PALETTE: &[u32] = &[
     0x7aa2f7, // soft blue
@@ -40,6 +41,7 @@ pub struct ChatApp {
     http: Client,
     focus_handle: FocusHandle,
     scroll_handle: ScrollHandle,
+    follow_bottom: bool,
 
     // URL input state
     show_url_input: bool,
@@ -108,6 +110,7 @@ impl ChatApp {
             http,
             focus_handle: focus_handle.clone(),
             scroll_handle,
+            follow_bottom: true,
             show_url_input: true,
             url_input: String::new(),
             active_video_id: None,
@@ -172,6 +175,7 @@ impl ChatApp {
             }
             MenuAction::ClearChat => {
                 self.messages.clear();
+                self.follow_bottom = true;
                 cx.notify();
             }
         }
@@ -196,6 +200,7 @@ impl ChatApp {
         self.error = None;
         self.status = "Connecting...".into();
         self.messages.clear();
+        self.follow_bottom = true;
         update_window_title(window, "Connecting...");
 
         let (tx, mut rx) = mpsc::unbounded_channel::<ChatEvent>();
@@ -239,7 +244,9 @@ impl ChatApp {
                         self.messages.pop_front();
                     }
                 }
-                self.scroll_handle.scroll_to_bottom();
+                if self.follow_bottom {
+                    self.scroll_handle.scroll_to_bottom();
+                }
             }
             ChatEvent::Deleted(id) => {
                 self.messages.retain(|m| m.id != id);
@@ -579,7 +586,26 @@ impl ChatApp {
         row.child(body)
     }
 
-    fn render_chat(&self) -> gpui::AnyElement {
+    fn is_scrolled_up(&self) -> bool {
+        let max_y = f32::from(self.scroll_handle.max_offset().y);
+        let off_y = f32::from(self.scroll_handle.offset().y);
+        max_y > 0.0 && (max_y + off_y) > SCROLL_BOTTOM_THRESHOLD
+    }
+
+    fn sync_scroll_state(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let weak = cx.entity().downgrade();
+        window.on_next_frame(move |_window, cx| {
+            let _ = weak.update(cx, |this, cx| {
+                let now_following = !this.is_scrolled_up();
+                if this.follow_bottom != now_following {
+                    this.follow_bottom = now_following;
+                    cx.notify();
+                }
+            });
+        });
+    }
+
+    fn render_chat(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         if self.messages.is_empty() {
             return div()
                 .flex()
@@ -597,7 +623,7 @@ impl ChatApp {
                 .into_any_element();
         }
 
-        div()
+        let scroll_view = div()
             .id("chat-scroll")
             .size_full()
             .overflow_y_scroll()
@@ -605,7 +631,46 @@ impl ChatApp {
             .py_2()
             .flex()
             .flex_col()
-            .children(self.messages.iter().map(|m| self.render_message(m)))
+            .children(self.messages.iter().map(|m| self.render_message(m)));
+
+        div()
+            .relative()
+            .size_full()
+            .on_scroll(cx.listener(|this, _event, window, cx| {
+                this.sync_scroll_state(window, cx);
+            }))
+            .child(scroll_view)
+            .when(!self.follow_bottom, |this| {
+                this.child(
+                    div()
+                        .id("scroll-bottom")
+                        .absolute()
+                        .bottom_3()
+                        .right_3()
+                        .px_3()
+                        .py(px(5.0))
+                        .rounded_full()
+                        .bg(rgba(0x1e1e28eb))
+                        .border_1()
+                        .border_color(rgb(0x343444))
+                        .shadow_md()
+                        .cursor_pointer()
+                        .text_xs()
+                        .font_weight(gpui::FontWeight::MEDIUM)
+                        .text_color(rgb(0xe8e8ee))
+                        .hover(|s| {
+                            s.bg(rgb(0x2a2a38))
+                                .border_color(rgb(0x4a4a60))
+                                .text_color(rgb(0xffffff))
+                        })
+                        .on_click(cx.listener(|this, _event, _window, cx| {
+                            this.follow_bottom = true;
+                            this.scroll_handle.scroll_to_bottom();
+                            cx.notify();
+                        }))
+                        .child("↓ Bottom"),
+                )
+            })
             .into_any_element()
     }
 }
@@ -623,7 +688,7 @@ impl Render for ChatApp {
             .child(if self.show_url_input {
                 self.render_url_prompt(cx).into_any_element()
             } else {
-                self.render_chat()
+                self.render_chat(cx)
             })
     }
 }
