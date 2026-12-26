@@ -2,6 +2,8 @@
 
 A minimal, lightweight YouTube Live Chat preview built in Rust with **GPUI** I built for myself using [lumi](https://github.com/lumi-harness).
 
+![Preview](assets/preview-chat.png)
+
 No buttons or clutter, right-click the Windows window title bar (or press `Alt+Space`) to change settings.
 
 ## Features
@@ -26,12 +28,8 @@ No buttons or clutter, right-click the Windows window title bar (or press `Alt+S
 
 ## Run
 
-```powershell
-cargo run --release
-```
+Run the executable or pass a live URL directly:
 
-Or pass a live URL directly:
-
-```powershell
-cargo run --release -- "https://www.youtube.com/watch?v=VIDEO_ID"
+```cmd
+./youtube-live-chat-rs "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
