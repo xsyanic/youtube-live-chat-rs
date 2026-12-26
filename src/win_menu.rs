@@ -5,6 +5,7 @@
 
 use tokio::sync::mpsc::UnboundedSender;
 
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 #[derive(Debug, Clone, Copy)]
 pub enum MenuAction {
     ToggleAlwaysOnTop,

@@ -382,7 +382,7 @@ impl ChatApp {
         }
     }
 
-    fn render_url_prompt(&self) -> impl IntoElement {
+    fn render_url_prompt(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let is_empty = self.url_input.is_empty();
         let display_text = if is_empty {
             "Paste YouTube live URL and press Enter".to_string()
@@ -396,6 +396,55 @@ impl ChatApp {
             rgb(0x2c2c36)
         };
 
+        let mut input_row = div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap_2()
+            .w_full()
+            .max_w(px(460.0))
+            .px_3()
+            .py_2()
+            .rounded_md()
+            .bg(rgb(0x18181e))
+            .border_1()
+            .border_color(border_color)
+            .text_sm()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_color(if is_empty {
+                        rgb(0x6c6c7a)
+                    } else {
+                        rgb(0xededf2)
+                    })
+                    .child(display_text),
+            );
+
+        if !is_empty {
+            input_row = input_row.child(
+                div()
+                    .id("clear-url")
+                    .flex_none()
+                    .px(px(4.0))
+                    .rounded_sm()
+                    .cursor_pointer()
+                    .text_xs()
+                    .text_color(rgb(0x7c7c8a))
+                    .hover(|s| s.text_color(rgb(0xededf2)).bg(rgb(0x2a2a36)))
+                    .on_click(cx.listener(|this, _event, window, cx| {
+                        this.url_input.clear();
+                        this.error = None;
+                        this.focus_handle.focus(window, cx);
+                        cx.notify();
+                    }))
+                    .child("×"),
+            );
+        }
+
         div()
             .flex()
             .flex_col()
@@ -404,26 +453,7 @@ impl ChatApp {
             .justify_center()
             .px_5()
             .gap_3()
-            .child(
-                div()
-                    .w_full()
-                    .max_w(px(460.0))
-                    .px_3()
-                    .py_2()
-                    .rounded_md()
-                    .bg(rgb(0x18181e))
-                    .border_1()
-                    .border_color(border_color)
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_sm()
-                    .text_color(if is_empty {
-                        rgb(0x6c6c7a)
-                    } else {
-                        rgb(0xededf2)
-                    })
-                    .child(display_text),
-            )
+            .child(input_row)
             .when_some(self.error.clone(), |this, err| {
                 this.child(div().text_xs().text_color(rgb(0xe06c75)).child(err))
             })
@@ -591,9 +621,9 @@ impl Render for ChatApp {
             .bg(rgb(0x0f0f13))
             .text_color(rgb(0xe8e8ee))
             .child(if self.show_url_input {
-                self.render_url_prompt().into_any_element()
+                self.render_url_prompt(cx).into_any_element()
             } else {
-                self.render_chat().into_any_element()
+                self.render_chat()
             })
     }
 }
