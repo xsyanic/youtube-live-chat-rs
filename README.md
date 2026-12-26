@@ -19,10 +19,10 @@ No buttons or clutter, right-click the Windows window title bar (or press `Alt+S
 
 ## Keyboard Shortcuts
 
-- `Enter` — connect to the entered URL
-- `Ctrl+V` — paste URL into the input (or connect immediately when viewing chat)
-- `Ctrl+L` — open the URL input bar to switch streams
-- `Esc` — close the URL input bar when a stream is already loaded
+- `Enter` - connect to the entered URL
+- `Ctrl+V` - paste URL into the input (or connect immediately when viewing chat)
+- `Ctrl+L` - open the URL input bar to switch streams
+- `Esc` - close the URL input bar when a stream is already loaded
 
 ## Run
 

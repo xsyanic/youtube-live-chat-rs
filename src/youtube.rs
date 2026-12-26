@@ -186,7 +186,9 @@ fn parse_watch_page(html: &str) -> Option<SessionInfo> {
     let data = extract_yt_initial_data(html)?;
 
     let continuations = data
-        .pointer("/contents/twoColumnWatchNextResults/conversationBar/liveChatRenderer/continuations")?
+        .pointer(
+            "/contents/twoColumnWatchNextResults/conversationBar/liveChatRenderer/continuations",
+        )?
         .as_array()?;
 
     let continuation = find_continuation_in_array(continuations)?;
@@ -262,7 +264,9 @@ fn extract_balanced_json_object(s: &str) -> Option<&str> {
 /// Prefer "Live chat" (all messages) over "Top chat" when the header switcher is present.
 fn extract_preferred_continuation(live_chat: &Value) -> Option<String> {
     let items = live_chat
-        .pointer("/header/liveChatHeaderRenderer/viewSelector/sortFilterSubMenuRenderer/subMenuItems")?
+        .pointer(
+            "/header/liveChatHeaderRenderer/viewSelector/sortFilterSubMenuRenderer/subMenuItems",
+        )?
         .as_array()?;
 
     for item in items {
@@ -391,10 +395,7 @@ fn parse_message_renderer(r: &Value, superchat_amount: Option<String>) -> Option
                 if let Some(t) = run.get("text").and_then(|v| v.as_str()) {
                     out.push_str(t);
                 } else if let Some(emoji) = run.get("emoji") {
-                    if let Some(shortcut) = emoji
-                        .pointer("/shortcuts/0")
-                        .and_then(|v| v.as_str())
-                    {
+                    if let Some(shortcut) = emoji.pointer("/shortcuts/0").and_then(|v| v.as_str()) {
                         out.push_str(shortcut);
                     } else if let Some(emoji_id) = emoji.get("emojiId").and_then(|v| v.as_str()) {
                         out.push_str(emoji_id);
@@ -601,7 +602,7 @@ pub async fn fetch_avatar(client: &Client, url: &str) -> Result<Arc<RenderImage>
     let mut rgba = decoded.into_rgba8();
 
     // GPUI expects BGRA pixel order inside RenderImage.
-    for px in rgba.chunks_exact_mut(4) {
+    for px in rgba.as_chunks_mut::<4>().0 {
         px.swap(0, 2);
     }
 
@@ -676,7 +677,10 @@ mod tests {
         assert_eq!(msg.id, "msg-1");
         assert_eq!(msg.author, "Alice");
         assert_eq!(msg.role, AuthorRole::Moderator);
-        assert_eq!(msg.avatar_url.as_deref(), Some("https://yt3.ggpht.com/small.jpg"));
+        assert_eq!(
+            msg.avatar_url.as_deref(),
+            Some("https://yt3.ggpht.com/small.jpg")
+        );
         assert_eq!(msg.text, "hello :wave:");
         assert_eq!(msg.superchat_amount, None);
 

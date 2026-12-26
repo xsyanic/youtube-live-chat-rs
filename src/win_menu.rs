@@ -17,15 +17,18 @@ pub enum MenuAction {
 #[cfg(target_os = "windows")]
 mod imp {
     use super::MenuAction;
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use tokio::sync::mpsc::UnboundedSender;
-    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::Foundation::{HMODULE, HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
     use windows::Win32::UI::WindowsAndMessaging::{
-        AppendMenuW, CheckMenuItem, GetSystemMenu, HMENU, HWND_NOTOPMOST, HWND_TOPMOST, MF_BYCOMMAND,
-        MF_CHECKED, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-        SetWindowPos, WM_INITMENUPOPUP, WM_SYSCOMMAND,
+        AppendMenuW, CheckMenuItem, GetSystemMenu, GetSystemMetrics, HMENU, HWND_NOTOPMOST,
+        HWND_TOPMOST, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_DEFAULTCOLOR, LoadImageW, MF_BYCOMMAND,
+        MF_CHECKED, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, SM_CXICON, SM_CXSMICON, SM_CYICON,
+        SM_CYSMICON, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SendMessageW, SetWindowPos,
+        WM_INITMENUPOPUP, WM_SETICON, WM_SYSCOMMAND,
     };
     use windows::core::PCWSTR;
 
@@ -74,8 +77,18 @@ mod imp {
                 let lbl_change = wide("Change Stream URL");
                 let lbl_clear = wide("Clear Chat");
 
-                let top_flags = MF_STRING | if always_on_top { MF_CHECKED } else { MF_UNCHECKED };
-                let pfp_flags = MF_STRING | if show_avatars { MF_CHECKED } else { MF_UNCHECKED };
+                let top_flags = MF_STRING
+                    | if always_on_top {
+                        MF_CHECKED
+                    } else {
+                        MF_UNCHECKED
+                    };
+                let pfp_flags = MF_STRING
+                    | if show_avatars {
+                        MF_CHECKED
+                    } else {
+                        MF_UNCHECKED
+                    };
 
                 let _ = AppendMenuW(menu, top_flags, CMD_ALWAYS_ON_TOP, PCWSTR(lbl_top.as_ptr()));
                 let _ = AppendMenuW(menu, pfp_flags, CMD_SHOW_AVATARS, PCWSTR(lbl_pfp.as_ptr()));
@@ -85,8 +98,48 @@ mod imp {
                 let _ = AppendMenuW(menu, MF_STRING, CMD_CLEAR_CHAT, PCWSTR(lbl_clear.as_ptr()));
             }
 
+            apply_window_icon(hwnd);
             apply_topmost(hwnd, always_on_top);
             let _ = SetWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID, 0);
+        }
+    }
+
+    unsafe fn apply_window_icon(hwnd: HWND) {
+        let Ok(hmod): Result<HMODULE, _> = (unsafe { GetModuleHandleW(None) }) else {
+            return;
+        };
+        let hinst = Some(windows::Win32::Foundation::HINSTANCE(hmod.0));
+        // winresource embeds the app icon with ordinal resource ID 1.
+        let icon_id = PCWSTR(core::ptr::without_provenance::<u16>(1));
+
+        let sm_w = unsafe { GetSystemMetrics(SM_CXSMICON) };
+        let sm_h = unsafe { GetSystemMetrics(SM_CYSMICON) };
+        if let Ok(small) =
+            unsafe { LoadImageW(hinst, icon_id, IMAGE_ICON, sm_w, sm_h, LR_DEFAULTCOLOR) }
+        {
+            unsafe {
+                SendMessageW(
+                    hwnd,
+                    WM_SETICON,
+                    Some(WPARAM(ICON_SMALL as usize)),
+                    Some(LPARAM(small.0 as isize)),
+                )
+            };
+        }
+
+        let lg_w = unsafe { GetSystemMetrics(SM_CXICON) };
+        let lg_h = unsafe { GetSystemMetrics(SM_CYICON) };
+        if let Ok(big) =
+            unsafe { LoadImageW(hinst, icon_id, IMAGE_ICON, lg_w, lg_h, LR_DEFAULTCOLOR) }
+        {
+            unsafe {
+                SendMessageW(
+                    hwnd,
+                    WM_SETICON,
+                    Some(WPARAM(ICON_BIG as usize)),
+                    Some(LPARAM(big.0 as isize)),
+                )
+            };
         }
     }
 
@@ -107,7 +160,11 @@ mod imp {
     }
 
     unsafe fn apply_topmost(hwnd: HWND, topmost: bool) {
-        let insert_after = if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST };
+        let insert_after = if topmost {
+            HWND_TOPMOST
+        } else {
+            HWND_NOTOPMOST
+        };
         let _ = unsafe {
             SetWindowPos(
                 hwnd,

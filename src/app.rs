@@ -200,7 +200,10 @@ impl ChatApp {
 
         let (tx, mut rx) = mpsc::unbounded_channel::<ChatEvent>();
         let client = self.http.clone();
-        self.chat_task = Some(self.tokio.spawn(youtube::run_chat_loop(client, video_id, tx)));
+        self.chat_task = Some(
+            self.tokio
+                .spawn(youtube::run_chat_loop(client, video_id, tx)),
+        );
 
         cx.spawn_in(window, async move |this, cx| {
             while let Some(event) = rx.recv().await {
@@ -217,12 +220,7 @@ impl ChatApp {
         cx.notify();
     }
 
-    fn handle_chat_event(
-        &mut self,
-        event: ChatEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn handle_chat_event(&mut self, event: ChatEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             ChatEvent::Status(s) => {
                 update_window_title(window, &s);
@@ -427,12 +425,7 @@ impl ChatApp {
                     .child(display_text),
             )
             .when_some(self.error.clone(), |this, err| {
-                this.child(
-                    div()
-                        .text_xs()
-                        .text_color(rgb(0xe06c75))
-                        .child(err),
-                )
+                this.child(div().text_xs().text_color(rgb(0xe06c75)).child(err))
             })
             .child(
                 div()
@@ -508,18 +501,13 @@ impl ChatApp {
             row = row.child(self.render_avatar(msg));
         }
 
-        let mut header = div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap_1p5()
-            .child(
-                div()
-                    .text_xs()
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .text_color(name_color)
-                    .child(msg.author.clone()),
-            );
+        let mut header = div().flex().flex_row().items_center().gap_1p5().child(
+            div()
+                .text_xs()
+                .font_weight(gpui::FontWeight::SEMIBOLD)
+                .text_color(name_color)
+                .child(msg.author.clone()),
+        );
 
         if let Some(tag) = role_tag(msg.role) {
             header = header.child(
@@ -540,7 +528,13 @@ impl ChatApp {
             );
         }
 
-        let mut body = div().flex().flex_col().flex_1().min_w_0().gap(px(1.0)).child(header);
+        let mut body = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .gap(px(1.0))
+            .child(header);
 
         if !msg.text.is_empty() {
             body = body.child(
@@ -628,7 +622,7 @@ fn role_tag(role: AuthorRole) -> Option<&'static str> {
 }
 
 fn update_window_title(window: &mut Window, status: &str) {
-    window.set_window_title(&format!("YouTube Live Chat — {status}"));
+    window.set_window_title(&format!("YouTube Live Chat - {status}"));
 }
 
 fn extract_hwnd(window: &Window) -> Option<isize> {
